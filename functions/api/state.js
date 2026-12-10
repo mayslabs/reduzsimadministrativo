@@ -374,6 +374,10 @@ async function prepareMutations(db, user, desiredState, clientVersions, dirtyKey
         desiredById.set(id, item);
       }
 
+      if (config.stateKey === "clients") {
+        normalizeClientNoteAuthors(item, existing && !existing.deleted_at ? parsePayload(existing.payload) : null, user);
+      }
+
       if (config.stateKey === "marketingItems") {
         const previous = existing && !existing.deleted_at ? parsePayload(existing.payload) : null;
         item.createdBy = String(previous?.createdBy || user.id);
@@ -704,6 +708,25 @@ function validateTaskDueDates(stateKey, item, previous) {
   validateTasks(item, previous);
   const priorWorks = new Map((Array.isArray(previous?.works) ? previous.works : []).map((work) => [work?.id, work]));
   for (const work of Array.isArray(item.works) ? item.works : []) validateTasks(work, priorWorks.get(work?.id));
+}
+
+function normalizeClientNoteAuthors(item, previous, user) {
+  const prior = new Map((Array.isArray(previous?.notes) ? previous.notes : []).filter(isObject).map((note) => [note.id, note]));
+  for (const note of Array.isArray(item.notes) ? item.notes : []) {
+    if (!isObject(note)) throw new ValidationError("Anotacao invalida.");
+    if (Object.hasOwn(note, "author") && !["mayssa", "teresa"].includes(note.author)) {
+      throw new ValidationError("Escolha Mayssa ou Teresa como autora da anotacao.");
+    }
+    const saved = prior.get(note.id);
+    if (saved) {
+      // Display attribution is separate from the account that actually saved the note.
+      if (saved.author) note.author = saved.author;
+      else delete note.author;
+      if (saved.userId) note.userId = saved.userId;
+    } else if (note.author) {
+      note.userId = user.id;
+    }
+  }
 }
 
 function validateMonthlyCompetences(stateKey, item, previous) {

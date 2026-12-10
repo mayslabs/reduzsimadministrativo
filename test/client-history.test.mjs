@@ -30,6 +30,7 @@ function fixture() {
     saveState() { assert.fail("Rendering must not write data"); },
   });
   vm.runInContext([
+    app.slice(app.indexOf("function clientNoteAuthorName("), app.indexOf("async function addNote(")),
     between("clientHistoryCategory", "renderDocuments"),
     between("summarizeClientChanges", "deleteActiveClient"),
     between("monthlyFieldLabels", "recordMonthlyActivity"),
@@ -145,6 +146,10 @@ test("notes, documents and task annotations identify the actual action", () => {
   const note = f.summarizeClientChanges({ notes: [old] }, { notes: [{ ...old, text: "Documento recebido" }] });
   assert.match(note[0], /^Alterou o texto da anotação/);
   assert.equal(f.clientHistoryCategory({ type: "system", details: note }), "notes");
+  const aiNote = f.summarizeClientChanges({ notes: [] }, { notes: [{ id: "ai", text: "Conferência", author: "teresa", userId: "m" }] });
+  assert.equal(aiNote[0], "Adicionou a anotação de Teresa (agente de IA): “Conferência”.");
+  assert.equal(f.clientHistoryCategory({ type: "system", details: aiNote }), "notes");
+  assert.equal(f.clientHistoryDescription({ type: "system", userId: "m", details: aiNote }), "Mayssa adicionou a anotação de Teresa (agente de IA): “Conferência”.");
   const annotation = f.taskHistoryChanges({ title: "Conferência", annotations: [] }, { title: "Conferência", annotations: [{ id: "a", text: "Cliente avisado" }] });
   assert.match(annotation[0], /Adicionou um acompanhamento.*Cliente avisado/);
 });

@@ -96,6 +96,34 @@ async function createStateTestDatabase(t) {
   return { sqlite, statements, context, path, save, insertClient, user };
 }
 
+test("note attribution is validated and never changes the authenticated saving account or historical authors", async (t) => {
+  const { save, insertClient, sqlite, user } = await createStateTestDatabase(t);
+  const old = { id: "old", text: "Preservar", userId: "former", createdAt: "2026-11-10T12:00:00Z" };
+  const client = { id: "note-authors", notes: [old] };
+  insertClient(client);
+  const store = (notes, version) => save({ state: { clients: [{ ...client, notes }] }, versions: { "clients:note-authors": version }, dirtyKeys: ["clients:note-authors"] });
+  const note = { id: "ai-note", text: "Conferência feita pela agente", author: "teresa", userId: "forged-user", createdAt: "2026-12-10T18:00:00Z" };
+  const response = await store([old, note], 1);
+  assert.equal(response.status, 200);
+  const saved = (await response.json()).statePatch.clients[0].notes;
+  assert.deepEqual(saved[0], old);
+  assert.equal(saved[1].author, "teresa");
+  assert.equal(saved[1].userId, user.id);
+  const invalid = await store([...saved, { ...note, id: "bad", author: "another" }], 2);
+  assert.equal(invalid.status, 400);
+  assert.match((await invalid.json()).error, /Mayssa ou Teresa/);
+  const { author, ...legacyTab } = saved[1];
+  const edited = await store([{ ...old, author: "teresa", userId: "forged" }, { ...legacyTab, text: "Editado", pinned: true, userId: "forged" }], 2);
+  assert.equal(edited.status, 200);
+  const retained = (await edited.json()).statePatch.clients[0].notes;
+  assert.deepEqual(retained[0], old);
+  assert.equal(retained[1].author, "teresa");
+  assert.equal(retained[1].userId, user.id);
+  assert.equal(retained[1].createdAt, note.createdAt);
+  assert.equal(retained[1].text, "Editado");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM app_users WHERE lower(name)='teresa'").get().n, 0);
+});
+
 test("monthly saves reject missing, invalid or duplicated competences", async (t) => {
   const { save, sqlite } = await createStateTestDatabase(t);
   const store = (monthly, version = 0) => save({ state: { clients: [{ id: "monthly-example", monthly }] }, versions: { "clients:monthly-example": version }, dirtyKeys: ["clients:monthly-example"] });

@@ -592,6 +592,8 @@ const el = {
   addDocumentButton: document.getElementById("addDocumentButton"),
   documentsList: document.getElementById("documentsList"),
   newNoteText: document.getElementById("newNoteText"),
+  newNoteAuthor: document.getElementById("newNoteAuthor"),
+  newNoteAuthorError: document.getElementById("newNoteAuthorError"),
   newNotePinButton: document.getElementById("newNotePinButton"),
   addNoteButton: document.getElementById("addNoteButton"),
   pinnedNotesSection: document.getElementById("pinnedNotesSection"),
@@ -1492,6 +1494,7 @@ function normalizeClientNote(note = {}, client = {}, fallbackUserId = "") {
     id: note.id || id(),
     text: note.text || "",
     userId: note.userId || client.internalOwner || fallbackUserId,
+    ...(["mayssa", "teresa"].includes(note.author) ? { author: note.author } : {}),
     pinned: Boolean(note.pinned),
     pinnedAt: note.pinnedAt || null,
     createdAt: note.createdAt || client.createdAt || new Date().toISOString(),
@@ -2316,6 +2319,7 @@ function bindEvents() {
     activeClientWorkFilter = button.dataset.clientWorkFilter || "all";
     renderTasks();
   });
+  el.newNoteAuthor.addEventListener("change", () => setNewNoteAuthorError(false));
   el.newNotePinButton?.addEventListener("click", () => {
     newClientNotePinned = !newClientNotePinned;
     renderNewNotePinButton();
@@ -11680,6 +11684,8 @@ function openClient(client) {
   activeClientWorkFilter = "all";
   activeClientNoteSearch = "";
   newClientNotePinned = false;
+  if (el.newNoteAuthor) el.newNoteAuthor.value = "";
+  setNewNoteAuthorError(false);
   visibleHistoryCount = 20;
   activeHistoryFilter = "all";
   activeClient.documentType = documentTypeForClient(activeClient);
@@ -12798,7 +12804,7 @@ function renderPinnedNoteCard(note) {
   return `
     <article class="client-pinned-note" data-note="${escapeAttr(note.id)}">
       <header>
-        <span>${escapeHtml(ownerName(note.userId))} · ${escapeHtml(clientNoteShortDate(note))}</span>
+        <span title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))}${note.author === "teresa" ? ' <small class="client-note-ai-label">Agente de IA</small>' : ""} · ${escapeHtml(clientNoteShortDate(note))}</span>
         <div class="client-note-card-actions">
           <button type="button" data-toggle-pin-note="${escapeAttr(note.id)}" aria-label="Desafixar anotação" title="Desafixar anotação"><i data-lucide="pin"></i></button>
           <button class="client-note-edit-action" type="button" data-edit-note="${escapeAttr(note.id)}" aria-label="Editar anotação" title="Editar anotação"><i data-lucide="pencil"></i></button>
@@ -12815,9 +12821,9 @@ function renderPinnedNoteCard(note) {
 function renderHistoryNoteCard(note) {
   return `
     <article class="client-note-entry" data-note="${escapeAttr(note.id)}">
-      <span class="client-note-avatar">${escapeHtml(userInitials(ownerName(note.userId)))}</span>
+      <span class="client-note-avatar" title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(userInitials(clientNoteAuthorName(note)))}</span>
       <div class="client-note-entry-content">
-        <header><strong>${escapeHtml(ownerName(note.userId))}</strong><time>${escapeHtml(clientNoteTime(note))}${note.updatedAt ? " · editada" : ""}</time></header>
+        <header><strong title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))}</strong>${note.author === "teresa" ? '<span class="client-note-ai-label">Agente de IA</span>' : ""}<time>${escapeHtml(clientNoteTime(note))}${note.updatedAt ? " · editada" : ""}</time></header>
         <p class="note-text">${escapeHtml(note.text || "")}</p>
         <textarea class="note-edit-field" data-note-field="text" rows="3" hidden>${escapeHtml(note.text || "")}</textarea>
       </div>
@@ -12835,7 +12841,7 @@ function renderNotes() {
   const notes = [...(activeClient.notes || [])].sort((a, b) => clientNoteDate(b) - clientNoteDate(a));
   const query = normalize(activeClientNoteSearch);
   const visibleNotes = query
-    ? notes.filter((note) => normalize(`${note.text || ""} ${ownerName(note.userId)}`).includes(query))
+    ? notes.filter((note) => normalize(`${note.text || ""} ${clientNoteAuthorName(note)}${note.author === "teresa" ? " agente de IA" : ""}`).includes(query))
     : notes;
   const pinnedNotes = visibleNotes
     .filter((note) => note.pinned)
@@ -13248,20 +13254,45 @@ function bindCollectionFields(type, collection, rerender) {
   refreshIcons();
 }
 
+function clientNoteAuthorName(note = {}) {
+  if (note.author === "teresa") return "Teresa";
+  if (note.author === "mayssa") return "Mayssa";
+  return ownerName(note.userId);
+}
+
+function setNewNoteAuthorError(show) {
+  el.newNoteAuthorError.hidden = !show;
+  el.newNoteAuthor.setAttribute("aria-invalid", String(show));
+}
+
+function clientNoteAuthorTitle(note) {
+  const author = clientNoteAuthorName(note);
+  return `${author}${note.author === "teresa" ? " (agente de IA)" : ""} · Registrada por ${ownerName(note.userId)}`;
+}
+
 async function addNote() {
   const text = el.newNoteText.value.trim();
   if (!text) return;
+  const author = el.newNoteAuthor.value;
+  if (!["mayssa", "teresa"].includes(author)) {
+    setNewNoteAuthorError(true);
+    el.newNoteAuthor.focus();
+    return;
+  }
   const now = new Date().toISOString();
   activeClient.notes.unshift({
     id: id(),
     text,
     userId: currentUser.id,
+    author,
     pinned: newClientNotePinned,
     pinnedAt: newClientNotePinned ? now : null,
     createdAt: now,
     updatedAt: null,
   });
   el.newNoteText.value = "";
+  el.newNoteAuthor.value = "";
+  setNewNoteAuthorError(false);
   activeClientNoteSearch = "";
   if (el.noteSearchInput) el.noteSearchInput.value = "";
   newClientNotePinned = false;
@@ -13444,7 +13475,8 @@ function recordClientChangeActivities(previousClient, nextClient, changes) {
   const nextStatuses = new Set(nextClient.statusIds || []);
 
   addedNotes.forEach((note) => {
-    recordActivity("note", `Adicionou anotação em ${context.clientName}.`, truncateHistoryValue(note.text || "Anotação sem texto", 120), context);
+    const author = note.author ? ` de ${clientNoteAuthorName(note)}${note.author === "teresa" ? " (agente de IA)" : ""}` : "";
+    recordActivity("note", `Adicionou anotação${author} em ${context.clientName}.`, truncateHistoryValue(note.text || "Anotação sem texto", 120), context);
   });
   addedTasks.forEach((task) => {
     recordActivity("task", `Criou tarefa em ${context.clientName}.`, task.title || "Tarefa sem título", taskActivityOptions(task, context));
@@ -13741,7 +13773,10 @@ function collectionChangeSummary(changes, label, previousItems = [], nextItems =
     return;
   }
   const subject = { Tarefas: "a tarefa", Prazos: "o prazo", Anotações: "a anotação", Documentos: "o documento", Trabalhadores: "a mensagem dos trabalhadores", "Observações financeiras": "a observação financeira", "Check-list": "a etapa" }[label] || "o registro";
-  added.forEach((item) => changes.push(`Adicionou ${subject} “${getLabel(item)}”.`));
+  added.forEach((item) => {
+    const author = label === "Anotações" && item.author ? ` de ${clientNoteAuthorName(item)}${item.author === "teresa" ? " (agente de IA)" : ""}:` : "";
+    changes.push(`Adicionou ${subject}${author} “${getLabel(item)}”.`);
+  });
   removed.forEach((item) => changes.push(`Removeu ${subject} “${getLabel(item)}”.`));
   changed.forEach((item) => {
     const before = previousById.get(item.id);

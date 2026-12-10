@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css?v=211" />
     <link rel="stylesheet" href="./goals-patch.css?v=5" />
-    <link rel="stylesheet" href="./redesign.css?v=229" />
+    <link rel="stylesheet" href="./redesign.css?v=230" />
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   </head>
   <body>
@@ -876,6 +876,15 @@
             <div class="client-note-composer">
               <textarea id="newNoteText" rows="4" placeholder="Registre atendimentos, decisões ou combinados com o cliente"></textarea>
               <div class="client-note-composer-actions">
+                <label class="client-note-author-control" for="newNoteAuthor">
+                  <span>Autoria</span>
+                  <select id="newNoteAuthor" aria-required="true" aria-describedby="newNoteAuthorError" aria-invalid="false">
+                    <option value="" selected>Selecionar autora</option>
+                    <option value="mayssa">Mayssa</option>
+                    <option value="teresa">Teresa · agente de IA</option>
+                  </select>
+                </label>
+                <span id="newNoteAuthorError" class="client-note-author-error" role="alert" hidden>Escolha Mayssa ou Teresa para salvar a anotação.</span>
                 <button id="newNotePinButton" class="client-note-pin-toggle" type="button" aria-label="Fixar nova anotação" aria-pressed="false" title="Fixar anotação"><i data-lucide="pin"></i></button>
                 <button id="addNoteButton" class="primary-button" type="button">Salvar anotação</button>
               </div>
@@ -1477,7 +1486,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
     <script src="./cloudflare-sync.js?v=6"></script>
     <script src="./task-recurrence.js?v=1"></script>
-    <script src="./app.js?v=235"></script>
+    <script src="./app.js?v=236"></script>
     <script src="./goals-patch.js?v=1"></script>
   </body>
 </html>
