@@ -12804,7 +12804,7 @@ function renderPinnedNoteCard(note) {
   return `
     <article class="client-pinned-note" data-note="${escapeAttr(note.id)}">
       <header>
-        <span title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))}${note.author === "teresa" ? ' <small class="client-note-ai-label">Agente de IA</small>' : ""} · ${escapeHtml(clientNoteShortDate(note))}</span>
+        <span title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))} · ${escapeHtml(clientNoteShortDate(note))}</span>
         <div class="client-note-card-actions">
           <button type="button" data-toggle-pin-note="${escapeAttr(note.id)}" aria-label="Desafixar anotação" title="Desafixar anotação"><i data-lucide="pin"></i></button>
           <button class="client-note-edit-action" type="button" data-edit-note="${escapeAttr(note.id)}" aria-label="Editar anotação" title="Editar anotação"><i data-lucide="pencil"></i></button>
@@ -12823,7 +12823,7 @@ function renderHistoryNoteCard(note) {
     <article class="client-note-entry" data-note="${escapeAttr(note.id)}">
       <span class="client-note-avatar" title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(userInitials(clientNoteAuthorName(note)))}</span>
       <div class="client-note-entry-content">
-        <header><strong title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))}</strong>${note.author === "teresa" ? '<span class="client-note-ai-label">Agente de IA</span>' : ""}<time>${escapeHtml(clientNoteTime(note))}${note.updatedAt ? " · editada" : ""}</time></header>
+        <header><strong title="${escapeAttr(clientNoteAuthorTitle(note))}">${escapeHtml(clientNoteAuthorName(note))}</strong><time>${escapeHtml(clientNoteTime(note))}${note.updatedAt ? " · editada" : ""}</time></header>
         <p class="note-text">${escapeHtml(note.text || "")}</p>
         <textarea class="note-edit-field" data-note-field="text" rows="3" hidden>${escapeHtml(note.text || "")}</textarea>
       </div>
@@ -12841,7 +12841,7 @@ function renderNotes() {
   const notes = [...(activeClient.notes || [])].sort((a, b) => clientNoteDate(b) - clientNoteDate(a));
   const query = normalize(activeClientNoteSearch);
   const visibleNotes = query
-    ? notes.filter((note) => normalize(`${note.text || ""} ${clientNoteAuthorName(note)}${note.author === "teresa" ? " agente de IA" : ""}`).includes(query))
+    ? notes.filter((note) => normalize(`${note.text || ""} ${clientNoteAuthorName(note)}`).includes(query))
     : notes;
   const pinnedNotes = visibleNotes
     .filter((note) => note.pinned)
@@ -13267,7 +13267,7 @@ function setNewNoteAuthorError(show) {
 
 function clientNoteAuthorTitle(note) {
   const author = clientNoteAuthorName(note);
-  return `${author}${note.author === "teresa" ? " (agente de IA)" : ""} · Registrada por ${ownerName(note.userId)}`;
+  return `${author} · Registrada por ${ownerName(note.userId)}`;
 }
 
 async function addNote() {
@@ -13475,7 +13475,7 @@ function recordClientChangeActivities(previousClient, nextClient, changes) {
   const nextStatuses = new Set(nextClient.statusIds || []);
 
   addedNotes.forEach((note) => {
-    const author = note.author ? ` de ${clientNoteAuthorName(note)}${note.author === "teresa" ? " (agente de IA)" : ""}` : "";
+    const author = note.author ? ` de ${clientNoteAuthorName(note)}` : "";
     recordActivity("note", `Adicionou anotação${author} em ${context.clientName}.`, truncateHistoryValue(note.text || "Anotação sem texto", 120), context);
   });
   addedTasks.forEach((task) => {
@@ -13774,7 +13774,7 @@ function collectionChangeSummary(changes, label, previousItems = [], nextItems =
   }
   const subject = { Tarefas: "a tarefa", Prazos: "o prazo", Anotações: "a anotação", Documentos: "o documento", Trabalhadores: "a mensagem dos trabalhadores", "Observações financeiras": "a observação financeira", "Check-list": "a etapa" }[label] || "o registro";
   added.forEach((item) => {
-    const author = label === "Anotações" && item.author ? ` de ${clientNoteAuthorName(item)}${item.author === "teresa" ? " (agente de IA)" : ""}:` : "";
+    const author = label === "Anotações" && item.author ? ` de ${clientNoteAuthorName(item)}:` : "";
     changes.push(`Adicionou ${subject}${author} “${getLabel(item)}”.`);
   });
   removed.forEach((item) => changes.push(`Removeu ${subject} “${getLabel(item)}”.`));

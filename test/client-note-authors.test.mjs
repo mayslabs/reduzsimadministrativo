@@ -38,7 +38,8 @@ test("the note composer offers exactly Mayssa and Teresa without blocking unrela
   assert.match(select[1], /aria-required="true"/);
   assert.doesNotMatch(select[1], /\srequired(?:\s|$)/);
   assert.deepEqual([...select[2].matchAll(/value="([^"]*)"/g)].map((match) => match[1]), ["", "mayssa", "teresa"]);
-  assert.match(select[2], /Teresa · agente de IA/);
+  assert.match(select[2], /value="teresa">Teresa<\/option>/);
+  assert.doesNotMatch(select[2], /agente de IA/i);
   assert.match(html, /id="newNoteAuthorError"[^>]*role="alert"[^>]*hidden/);
 });
 
@@ -86,13 +87,13 @@ test("normalization preserves chosen authors without relabeling old notes from t
   assert.deepEqual(old, { id: "legacy", userId: "m", text: "Anotação feita por Teresa: texto antigo" });
 });
 
-test("normal and pinned notes display Teresa as an AI agent and retain the real recorder", () => {
+test("normal and pinned notes display only Teresa's name and retain the real recorder", () => {
   const { f } = fixture();
   const note = { id: "n", author: "teresa", userId: "m", text: "Cobrança registrada", createdAt: "2026-12-10T18:00:00Z", updatedAt: null };
   for (const render of [f.renderHistoryNoteCard, f.renderPinnedNoteCard]) {
     const output = render(note);
     assert.match(output, /Teresa/);
-    assert.match(output, /Agente de IA/);
+    assert.doesNotMatch(output, /agente de IA/i);
     assert.match(output, /Registrada por Mayssa/);
     assert.match(output, /Cobrança registrada/);
   }

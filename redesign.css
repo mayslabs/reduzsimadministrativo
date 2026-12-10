@@ -13365,12 +13365,6 @@ body.privacy-mode #marketingDialog :is(
   font-size: 11.5px;
 }
 
-.client-note-ai-label {
-  color: #5c5c5c;
-  font-size: 10px;
-  font-weight: 500;
-}
-
 .client-note-pin-toggle {
   display: inline-flex;
   width: 34px;
