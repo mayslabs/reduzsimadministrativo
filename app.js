@@ -2129,16 +2129,6 @@ function bindEvents() {
     scrollToOverdueTasks();
   });
   el.taskOverview.addEventListener("click", (event) => {
-    const owner = event.target.closest("[data-task-overview-owner]");
-    if (owner) {
-      const id = owner.dataset.taskOverviewOwner;
-      el.taskOwnerFilter.value = !taskMineOnly && el.taskOwnerFilter.value === id ? "" : id;
-      taskMineOnly = false;
-      renderTaskCenter();
-      [...el.taskOverview.querySelectorAll("[data-task-overview-owner]")]
-        .find((button) => button.dataset.taskOverviewOwner === id)?.focus({ preventScroll: true });
-      return;
-    }
     const period = event.target.closest("[data-task-overview-week], [data-jump-to-overdue-tasks]");
     if (!period) return;
     activeTaskDate = new Date();
@@ -2715,11 +2705,11 @@ function renderClientFilterOptions() {
 function renderMetrics() {
   const activeClients = state.clients.filter((client) => !isClientFinished(client));
   const finishedClients = state.clients.filter(isClientFinished).length;
-  const openTaskCount = activeClients.reduce((total, client) => total + clientOpenTasks(client).length, 0);
+  const openTaskCount = activeClients.reduce((total, client) => total + clientCurrentMonthOpenTasks(client).length, 0);
   const deadlineCount = activeClients.reduce((total, client) => total + clientOpenDeadlines(client).length, 0);
   const stats = [
     { label: "Ativos", value: activeClients.length, hint: "obras em andamento", filter: "active" },
-    { label: "Com tarefa", value: openTaskCount, hint: "tarefas abertas", filter: "tasks" },
+    { label: "Com tarefa", value: openTaskCount, hint: "tarefas abertas neste mês", filter: "tasks" },
     { label: "Com prazo", value: deadlineCount, hint: "prazos em aberto", filter: "deadlines" },
     { label: "Sem status", value: activeClients.filter((client) => !getClientStatuses(client).length).length, hint: "precisam de triagem", filter: "no-status" },
     { label: "Finalizados", value: finishedClients, hint: "processos concluídos", filter: "finished" },
@@ -8779,7 +8769,6 @@ function renderTaskOverview(items, allItems) {
   const dueToday = items.filter((item) => item.urgency !== "done" && item.date === today).length;
   const { total, completed, period } = taskWeekProgress(allItems);
   const percent = total ? Math.round(completed / total * 100) : 0;
-  const selectedOwner = !taskMineOnly ? el.taskOwnerFilter.value : "";
   el.taskOverview.innerHTML = `
     <button class="task-stat overdue" type="button" data-jump-to-overdue-tasks>
       <span class="task-stat-heading"><span>Atrasadas</span>${overdue ? `<em>Requer ação</em>` : ""}</span>
@@ -8797,21 +8786,6 @@ function renderTaskOverview(items, allItems) {
       <progress aria-label="Tarefas concluídas nesta semana" value="${completed}" max="${total || 1}"></progress>
       <small>concluídas · ${escapeHtml(period)}</small>
     </button>
-    <article class="task-stat task-owner-stat">
-      <span class="task-stat-heading"><span>Por responsável</span><small>em aberto</small></span>
-      <div class="task-owner-stat-list">
-        ${activeTeamUsers().map((user) => {
-          const open = allItems.filter((item) => item.ownerId === user.id && item.kind.includes("Tarefa") && item.urgency !== "done");
-          const late = open.filter((item) => isOpenTaskBefore(item, today)).length;
-          return `<button class="task-owner-stat-row ${taskOwnerClass(user.id)}" type="button" data-task-overview-owner="${escapeAttr(user.id)}" aria-pressed="${selectedOwner === user.id}">
-            ${taskOwnerAvatar(user.id)}
-            <span class="task-owner-stat-name">${escapeHtml(user.name)}</span>
-            ${late ? `<span class="task-owner-stat-late">${late} ${late === 1 ? "atrasada" : "atrasadas"}</span>` : ""}
-            <span class="task-owner-stat-total"><strong>${open.length}</strong><small>total</small></span>
-          </button>`;
-        }).join("")}
-      </div>
-    </article>
   `;
 }
 
@@ -11413,7 +11387,7 @@ function filteredClients() {
 
 function clientMatchesQuickFilter(client) {
   if (activeClientQuickFilter === "finished") return isClientFinished(client);
-  if (activeClientQuickFilter === "tasks") return clientOpenTasks(client).length > 0;
+  if (activeClientQuickFilter === "tasks") return !isClientFinished(client) && clientCurrentMonthOpenTasks(client).length > 0;
   if (activeClientQuickFilter === "deadlines") return clientOpenDeadlines(client).length > 0;
   if (activeClientQuickFilter === "no-status") return !getClientStatuses(client).length;
   return !isClientFinished(client);
@@ -11428,7 +11402,7 @@ function sortClients(clients) {
     else if (activeClientSortKey === "area") comparison = (areaAmount(a.area) - areaAmount(b.area)) * direction;
     else if (activeClientSortKey === "created") comparison = (clientCreatedTime(a) - clientCreatedTime(b)) * direction;
     else if (activeClientSortKey === "updated") comparison = (clientUpdatedTime(a) - clientUpdatedTime(b)) * direction;
-    else if (activeClientSortKey === "tasks") comparison = (clientOpenTasks(a).length - clientOpenTasks(b).length) * direction;
+    else if (activeClientSortKey === "tasks") comparison = (clientCurrentMonthOpenTasks(a).length - clientCurrentMonthOpenTasks(b).length) * direction;
     else if (activeClientSortKey === "deadlines") comparison = (clientOpenDeadlines(a).length - clientOpenDeadlines(b).length) * direction;
     else comparison = (clientCreatedTime(a) - clientCreatedTime(b)) * direction;
     return comparison || compareClientText(a.clientName, b.clientName, 1);
@@ -11463,6 +11437,12 @@ function formatClientListDate(time) {
 
 function clientOpenTasks(client = {}) {
   return (client.tasks || []).filter((task) => localizeLabel(task.status) !== "Concluída");
+}
+
+function clientCurrentMonthOpenTasks(client = {}, month = currentMonthKey()) {
+  return clientOpenTasks(client).filter((task) => !task.completedAt
+    && !isCompletedTaskStatus(task.status)
+    && typeof task.dueDate === "string" && task.dueDate.slice(0, 7) === month);
 }
 
 function clientOpenDeadlines(client = {}) {
@@ -11502,13 +11482,14 @@ function clientSortHeader(key, label) {
   const directionLabel = isActive
     ? activeClientSortDirection === "asc" ? "crescente" : "decrescente"
     : "não ordenado";
+  const sortLabel = key === "tasks" ? "Tarefas abertas neste mês" : label;
   return `
     <button
       class="compact-client-sort ${isActive ? "active" : ""}"
       type="button"
       data-client-sort-key="${key}"
-      aria-label="Ordenar ${escapeAttr(label)}. Estado: ${directionLabel}."
-      title="Ordenar por ${escapeAttr(label)}"
+      aria-label="Ordenar ${escapeAttr(sortLabel)}. Estado: ${directionLabel}."
+      title="Ordenar por ${escapeAttr(sortLabel)}"
     >
       <span>${escapeHtml(label)}</span>
       <i data-lucide="${icon}"></i>
@@ -11529,7 +11510,7 @@ function setClientSort(key, direction) {
 
 function renderCompactClientRow(client, position) {
   const statuses = getClientStatuses(client);
-  const openTasks = clientOpenTasks(client);
+  const openTasks = clientCurrentMonthOpenTasks(client);
   const deadlines = clientOpenDeadlines(client);
   const workTitle = client.workTitle && client.workTitle !== "Obra principal" ? `${client.workTitle} | ` : "";
   const workLine = [workTitle ? workTitle.slice(0, -3) : "", destinationLabel(client)].filter(Boolean).join(" | ");
@@ -11550,8 +11531,8 @@ function renderCompactClientRow(client, position) {
       <span class="compact-client-status">${compactStatusChips(statuses)}</span>
       ${
         openTasks.length
-          ? `<span class="compact-client-count attention"><strong>${openTasks.length}</strong><small>${escapeHtml(taskOwners)}</small></span>`
-          : `<span class="compact-client-empty" aria-label="Sem tarefas">—</span>`
+          ? `<span class="compact-client-count attention" title="${openTasks.length} tarefa(s) aberta(s) neste mês"><strong>${openTasks.length}</strong><small>${escapeHtml(taskOwners)}</small></span>`
+          : `<span class="compact-client-empty" aria-label="Sem tarefas abertas neste mês">—</span>`
       }
       <span class="compact-client-deadline ${deadlines.length ? "has-value" : ""}" aria-label="${deadlines.length ? `${deadlines.length} prazo(s)` : "Sem prazos"}">${deadlines.length || "—"}</span>
       <span class="compact-client-updated">${escapeHtml(formatClientListDate(clientUpdatedTime(client)))}</span>

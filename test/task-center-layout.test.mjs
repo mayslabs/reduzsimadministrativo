@@ -74,7 +74,7 @@ test("weekly progress includes all current-week tasks and ignores the week being
   assert.deepEqual(JSON.parse(stats), { total: 2, completed: 1, period: "26 out a 1 nov" });
 });
 
-test("the owner summary labels the open total separately from overdue tasks", () => {
+test("task overview shows only overdue, today and weekly progress without an owner summary", () => {
   const context = vm.createContext({
     localDateKey: () => "2026-11-09",
     isOpenTaskBefore: (item, date) => item.urgency !== "done" && item.date < date,
@@ -97,11 +97,13 @@ test("the owner summary labels the open total separately from overdue tasks", ()
     ],
   });
   vm.runInContext(app.slice(app.indexOf("function renderTaskOverview("), app.indexOf("function taskCenterItems(")), context);
-  vm.runInContext(app.slice(app.indexOf("function activeTeamUsers("), app.indexOf("function userOptions(")), context);
   const html = vm.runInContext("renderTaskOverview(items, items); el.taskOverview.innerHTML", context);
-  assert.match(html, /class="task-owner-stat-late">18 atrasadas<\/span>\s*<span class="task-owner-stat-total"><strong>24<\/strong><small>total<\/small>/);
-  assert.match(html, /class="task-owner-stat-name">Bia<\/span>\s*<span class="task-owner-stat-total"><strong>0<\/strong><small>total<\/small>/);
-  assert.doesNotMatch(html, /Inativa/);
+  assert.equal((html.match(/class="task-stat /g) || []).length, 3);
+  assert.match(html, /<span>Atrasadas<\/span>[\s\S]*?<strong>18<\/strong>/);
+  assert.match(html, /<span>Hoje<\/span>/);
+  assert.match(html, /<span>Esta semana<\/span>/);
+  assert.doesNotMatch(html, /Por responsável|task-owner-stat|data-task-overview-owner/);
+  assert.match(redesign, /\.task-overview\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
 });
 
 test("task creation requires a real date and a nonempty weekday for weekly recurrence", () => {

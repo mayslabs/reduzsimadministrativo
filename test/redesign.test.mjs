@@ -12,7 +12,7 @@ const [indexHtml, appJs, redesignCss, buildScript] = await Promise.all([
 
 test("the supplied redesign is loaded and shipped", () => {
   assert.match(indexHtml, /styles\.css\?v=211/);
-  assert.match(indexHtml, /redesign\.css\?v=228/);
+  assert.match(indexHtml, /redesign\.css\?v=229/);
   assert.match(buildScript, /"redesign\.css"/);
   assert.match(redesignCss, /grid-template-columns:\s*248px minmax\(0, 1fr\)/);
   assert.match(redesignCss, /background:\s*var\(--green-dark\)/);
@@ -27,7 +27,7 @@ test("regularization is removed from primary navigation without deleting its rec
 test("client metrics act as the new quick filters", () => {
   assert.match(appJs, /data-client-metric-filter/);
   assert.match(appJs, /label: "Sem status"/);
-  assert.match(appJs, /hint: "tarefas abertas"/);
+  assert.match(appJs, /hint: "tarefas abertas neste mês"/);
   assert.match(appJs, /hint: "prazos em aberto"/);
   assert.match(appJs, /activeClientQuickFilter === stat\.filter/);
 });
@@ -59,7 +59,7 @@ test("home client labels use the new palette without a status dropdown", () => {
 });
 
 test("client table headers sort records and card mode is removed", () => {
-  assert.match(indexHtml, /app\.js\?v=234/);
+  assert.match(indexHtml, /app\.js\?v=235/);
   assert.doesNotMatch(indexHtml, /id="clientSort"|id="listModeButton"|id="compactModeButton"|id="listView"/);
   assert.doesNotMatch(appJs, /activeViewMode|function setViewMode|function renderClientCard/);
   for (const key of ["name", "state", "area", "created", "tasks", "deadlines", "updated"]) {
@@ -83,7 +83,7 @@ test("client rows are numbered in the current visible order", () => {
     el: { compactView: { querySelectorAll: () => [] } },
     clients: [{ id: "a", clientName: "Ana" }, { id: "b", clientName: "Bruna" }],
     clientSortHeader: () => "",
-    getClientStatuses: () => [], clientOpenTasks: () => [], clientOpenDeadlines: () => [],
+    getClientStatuses: () => [], clientCurrentMonthOpenTasks: () => [], clientOpenDeadlines: () => [],
     destinationLabel: () => "Residencial", ownerSummary: () => "", isClientFinished: () => false,
     escapeHtml: String, compactClientDisplayName: String, clientCreatedDate: () => "—",
     compactClientArea: () => "—", compactStatusChips: () => "",
@@ -112,7 +112,7 @@ test("only open deadlines count in the client list, filters and summary", () => 
   const context = vm.createContext({
     el, completed, mixed, activeClient: completed, state: { clients: [completed, mixed] },
     activeClientQuickFilter: "deadlines", activeClientSortKey: "deadlines", activeClientSortDirection: "desc",
-    isClientFinished: () => false, clientOpenTasks: () => [], getClientStatuses: () => [],
+    isClientFinished: () => false, clientOpenTasks: () => [], clientCurrentMonthOpenTasks: () => [], getClientStatuses: () => [],
     compareClientText: () => 0, localizeLabel: String, escapeHtml: String,
     destinationLabel: () => "Residencial", ownerSummary: () => "", compactClientDisplayName: String,
     clientCreatedDate: () => "—", compactClientArea: () => "—", compactStatusChips: () => "",

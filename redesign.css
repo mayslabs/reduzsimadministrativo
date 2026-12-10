@@ -954,7 +954,7 @@ body.privacy-mode :is(
 /* Task workspace */
 .task-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -8067,6 +8067,7 @@ body.privacy-mode :is(
   }
 
   #clientsSection .metrics-grid .metric:last-child,
+  .task-overview .task-week-stat,
   .marketing-summary-card:last-child {
     grid-column: span 2;
   }
@@ -8222,6 +8223,7 @@ body.privacy-mode :is(
   }
 
   #clientsSection .metrics-grid .metric:last-child,
+  .task-overview .task-week-stat,
   .marketing-summary-card:last-child,
   .data-summary-grid .tone-economy {
     grid-column: auto;
