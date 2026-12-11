@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css?v=211" />
     <link rel="stylesheet" href="./goals-patch.css?v=5" />
-    <link rel="stylesheet" href="./redesign.css?v=231" />
+    <link rel="stylesheet" href="./redesign.css?v=232" />
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   </head>
   <body>
@@ -686,9 +686,22 @@
                 </div>
               </header>
               <div class="client-details-fields">
-                <label class="client-details-field">Título da obra
-                  <input data-field="workTitle" type="text" placeholder="Ex.: Obra principal" />
-                </label>
+                <div class="client-details-row client-work-identification">
+                  <label class="client-details-field">Título da obra
+                    <input data-field="workTitle" type="text" placeholder="Ex.: Obra principal" />
+                  </label>
+                  <div class="client-details-field">
+                    <label class="client-details-label" for="clientCno">CNO</label>
+                    <div class="client-cno-control">
+                      <input id="clientCno" data-field="cno" type="text" inputmode="numeric" maxlength="15" placeholder="00.000.00000/00" autocomplete="off" />
+                      <button id="copyClientCnoButton" class="icon-button client-document-copy" type="button" title="Copiar CNO sem pontuação" aria-label="Copiar CNO sem pontuação" disabled>
+                        <i data-lucide="copy" aria-hidden="true"></i>
+                        <i data-lucide="check" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <span id="clientCnoCopyStatus" class="sr-only" role="status"></span>
+                  </div>
+                </div>
 
                 <div class="client-details-field client-destination-field">
                   <span class="client-details-label">Destinação</span>
@@ -1486,7 +1499,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
     <script src="./cloudflare-sync.js?v=6"></script>
     <script src="./task-recurrence.js?v=1"></script>
-    <script src="./app.js?v=237"></script>
+    <script src="./app.js?v=238"></script>
     <script src="./goals-patch.js?v=1"></script>
   </body>
 </html>

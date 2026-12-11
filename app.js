@@ -147,6 +147,7 @@ const labelReplacements = {
 
 const workFields = [
   "workTitle",
+  "cno",
   "workResponsible",
   "workResponsiblePhone",
   "destination",
@@ -561,6 +562,8 @@ const el = {
   clientDialogMeta: document.getElementById("clientDialogMeta"),
   copyClientDocumentButton: document.getElementById("copyClientDocumentButton"),
   clientDocumentCopyStatus: document.getElementById("clientDocumentCopyStatus"),
+  copyClientCnoButton: document.getElementById("copyClientCnoButton"),
+  clientCnoCopyStatus: document.getElementById("clientCnoCopyStatus"),
   clientTasksTabCount: document.getElementById("clientTasksTabCount"),
   clientNotesTabCount: document.getElementById("clientNotesTabCount"),
   clientDestinationSelection: document.getElementById("clientDestinationSelection"),
@@ -1597,6 +1600,7 @@ function normalizeClientWorks(client = {}, fallbackUserId = "") {
     id: work.id || id(),
     title: work.title || work.workTitle || (index === 0 ? "Obra principal" : `Obra ${index + 1}`),
     workTitle: work.workTitle || work.title || (index === 0 ? "Obra principal" : `Obra ${index + 1}`),
+    cno: formatCnoNumber(work.cno || ""),
     workResponsible: work.workResponsible || "",
     workResponsiblePhone: formatPhoneNumber(work.workResponsiblePhone || ""),
     destination: localizeLabel(work.destination || ""),
@@ -2409,12 +2413,13 @@ function bindEvents() {
     button.addEventListener("click", () => switchTab(button.dataset.tab));
   });
   el.copyClientDocumentButton.addEventListener("click", copyClientDocument);
+  el.copyClientCnoButton.addEventListener("click", copyClientCno);
   document.querySelectorAll("[data-field]").forEach((input) => {
     const syncField = () => {
       if (!activeClient) return;
       const field = input.dataset.field;
       if (field === "cpf") syncDocumentTypeFromNumber(input.value);
-      const formattedValue = formatFieldValue(field, input.value);
+      const formattedValue = field === "cno" ? formatClientCnoInput(input) : formatFieldValue(field, input.value);
       input.value = field === "area"
         ? areaInputValue(formattedValue)
         : input.hasAttribute("data-currency-compact")
@@ -2433,6 +2438,7 @@ function bindEvents() {
       }
       if (["documentType", "workType", "concrete"].includes(field)) renderClientWorkControls();
       if (["cpf", "documentType"].includes(field)) renderClientDocumentCopy();
+      if (field === "cno") renderClientCnoCopy();
       if (["startDate", "endDate"].includes(field)) renderClientWorkDuration();
       if (["clientName", "destination", "state", "area", "cpf", "contractClosedDate"].includes(field)) renderClientDialogMeta();
       if (field === "clientOrigin" || field === "hasReferralCommission") syncReferralCommissionFields();
@@ -2473,27 +2479,42 @@ function syncDocumentTypeFromNumber(value) {
 }
 
 function renderClientDocumentCopy(copied = false) {
-  const button = el.copyClientDocumentButton;
-  const digits = onlyDigits(el.clientDialog.querySelector('[data-field="cpf"]')?.value);
-  button.disabled = !digits;
-  button.dataset.copied = String(copied && Boolean(digits));
-  const label = copied && digits ? "CPF/CNPJ copiado sem pontuação" : "Copiar CPF/CNPJ sem pontuação";
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  el.clientDocumentCopyStatus.textContent = copied && digits ? label : "";
+  renderClientNumberCopy("cpf", el.copyClientDocumentButton, el.clientDocumentCopyStatus, "CPF/CNPJ", copied);
 }
 
 async function copyClientDocument() {
-  const input = el.clientDialog.querySelector('[data-field="cpf"]');
+  return copyClientNumber("cpf", el.clientDocumentCopyStatus, "CPF/CNPJ", renderClientDocumentCopy);
+}
+
+function renderClientCnoCopy(copied = false) {
+  renderClientNumberCopy("cno", el.copyClientCnoButton, el.clientCnoCopyStatus, "CNO", copied);
+}
+
+async function copyClientCno() {
+  return copyClientNumber("cno", el.clientCnoCopyStatus, "CNO", renderClientCnoCopy);
+}
+
+function renderClientNumberCopy(field, button, status, name, copied) {
+  const digits = onlyDigits(el.clientDialog.querySelector(`[data-field="${field}"]`)?.value);
+  button.disabled = !digits;
+  button.dataset.copied = String(copied && Boolean(digits));
+  const label = copied && digits ? `${name} copiado sem pontuação` : `Copiar ${name} sem pontuação`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  status.textContent = copied && digits ? label : "";
+}
+
+async function copyClientNumber(field, status, name, renderCopy) {
+  const input = el.clientDialog.querySelector(`[data-field="${field}"]`);
   const digits = onlyDigits(input?.value);
   if (!digits) return;
   const client = activeClient;
-  el.clientDocumentCopyStatus.textContent = "";
+  status.textContent = "";
   try {
     await navigator.clipboard.writeText(digits);
-    if (activeClient === client && onlyDigits(input.value) === digits) renderClientDocumentCopy(true);
+    if (activeClient === client && onlyDigits(input.value) === digits) renderCopy(true);
   } catch {
-    prompt("Copie o CPF/CNPJ sem pontuação:", digits);
+    prompt(`Copie o ${name} sem pontuação:`, digits);
   }
 }
 
@@ -11690,6 +11711,7 @@ function openClient(client) {
   activeHistoryFilter = "all";
   activeClient.documentType = documentTypeForClient(activeClient);
   activeClient.cpf = formatFieldValue("cpf", activeClient.cpf || "");
+  activeClient.cno = formatFieldValue("cno", activeClient.cno || "");
   activeClient.phone = formatFieldValue("phone", activeClient.phone || "");
   activeClient.workResponsiblePhone = formatFieldValue("workResponsiblePhone", activeClient.workResponsiblePhone || "");
   activeClient.area = formatFieldValue("area", activeClient.area || "");
@@ -11701,6 +11723,7 @@ function openClient(client) {
   renderUserSelects();
   fillClientFields();
   renderClientDocumentCopy();
+  renderClientCnoCopy();
   renderDestinationOptions();
   renderClientWorkControls();
   renderClientWorkDuration();
@@ -13613,6 +13636,7 @@ function summarizeClientChanges(previousClient, nextClient) {
     internalOwner: "Responsável interno",
     folderPath: "Pasta no OneDrive",
     workTitle: "Título da obra",
+    cno: "CNO",
     workResponsible: "Responsável da obra",
     workResponsiblePhone: "Telefone do responsável da obra",
     destination: "Destinação",
@@ -15174,6 +15198,7 @@ function createEmptyClient() {
     nextAction: "",
     statusIds: [],
     workTitle: "Obra principal",
+    cno: "",
     workResponsible: "",
     workResponsiblePhone: "",
     destination: "",
@@ -15536,6 +15561,7 @@ function documentStatusOptions(selected = "Pendente") {
 function formatFieldValue(field, value) {
   if (field === "clientName") return value;
   if (field === "cpf") return formatDocumentNumber(value, activeClient?.documentType || "cpf");
+  if (field === "cno") return formatCnoNumber(value);
   if (field === "phone" || field === "workResponsiblePhone") return formatPhoneNumber(value);
   if (field === "area") return formatAreaValue(value);
   if (field === "feeValue") return formatCurrencyValue(value);
@@ -15563,6 +15589,27 @@ function formatDocumentNumber(value, type = "cpf") {
     .replace(/^(\d{3})(\d)/, "$1.$2")
     .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
     .replace(/(\d{3})(\d)/, "$1-$2");
+}
+
+function formatCnoNumber(value) {
+  return onlyDigits(value).slice(0, 12)
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{5})(\d)/, ".$1/$2");
+}
+
+function formatClientCnoInput(input) {
+  const digitsBeforeCaret = onlyDigits(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
+  const formatted = formatCnoNumber(input.value);
+  input.value = formatted;
+  let position = 0;
+  let digits = 0;
+  while (position < formatted.length && digits < digitsBeforeCaret) {
+    if (/\d/.test(formatted[position])) digits++;
+    position++;
+  }
+  input.setSelectionRange(position, position);
+  return formatted;
 }
 
 function formatPhoneNumber(value) {

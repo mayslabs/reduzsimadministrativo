@@ -4057,7 +4057,8 @@ body.privacy-mode #dataSection :is(
   box-shadow: 0 1px 2px rgba(7, 77, 64, 0.08);
 }
 
-#clientDialog .client-document-control > input {
+#clientDialog .client-document-control > input,
+#clientDialog .client-cno-control > input {
   min-height: 40px;
   padding-inline: 12px;
   border: 0;
@@ -4107,6 +4108,26 @@ body.privacy-mode #dataSection :is(
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
+}
+
+.client-details-row.client-work-identification {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: start;
+}
+
+.client-work-identification .client-details-label {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.client-cno-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
 }
 
 .client-choice-group {

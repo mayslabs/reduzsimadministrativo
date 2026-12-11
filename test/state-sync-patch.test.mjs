@@ -124,6 +124,25 @@ test("note attribution is validated and never changes the authenticated saving a
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM app_users WHERE lower(name)='teresa'").get().n, 0);
 });
 
+test("CNO survives a card save and reload, preserves leading zeroes and stays scoped to that work", async (t) => {
+  const { save, insertClient, context, path } = await createStateTestDatabase(t);
+  const note = { id: "n", text: "Preservar", userId: "original" };
+  const client = { id: "cno-work", workTitle: "Obra A", notes: [note], history: [] };
+  const other = { id: "other-work", workTitle: "Obra B", cno: "90.001.23456/78" };
+  insertClient(client); insertClient(other);
+  const response = await save({ state: { clients: [{ ...client, cno: "00.123.45678/90" }] }, versions: { "clients:cno-work": 1 }, dirtyKeys: ["clients:cno-work"] });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).statePatch.clients[0], { ...client, cno: "00.123.45678/90" });
+  const reloaded = await onRequestGet(context(new Request(path)));
+  assert.equal(reloaded.status, 200);
+  const { state } = await reloaded.json();
+  assert.equal(state.clients.find((card) => card.id === client.id).cno, "00.123.45678/90");
+  assert.deepEqual(state.clients.find((card) => card.id === other.id), other);
+  const cleared = await save({ state: { clients: [{ ...client, cno: "" }] }, versions: { "clients:cno-work": 2 }, dirtyKeys: ["clients:cno-work"] });
+  assert.equal(cleared.status, 200);
+  assert.equal((await cleared.json()).statePatch.clients[0].cno, "");
+});
+
 test("monthly saves reject missing, invalid or duplicated competences", async (t) => {
   const { save, sqlite } = await createStateTestDatabase(t);
   const store = (monthly, version = 0) => save({ state: { clients: [{ id: "monthly-example", monthly }] }, versions: { "clients:monthly-example": version }, dirtyKeys: ["clients:monthly-example"] });

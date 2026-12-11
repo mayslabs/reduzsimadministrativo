@@ -123,6 +123,7 @@ test("status history lists only added and removed statuses, never unchanged or m
 test("client fields and payment changes use readable actions and compare full values", () => {
   const f = fixture();
   assert.match(f.summarizeClientChanges({}, { phone: "(63) 90000-0000" })[0], /^Preencheu “Telefone do cliente”/);
+  assert.equal(f.summarizeClientChanges({}, { cno: "00.123.45678/90" })[0], "Preencheu “CNO” com “00.123.45678/90”.");
   assert.match(f.summarizeClientChanges({ phone: "test" }, { phone: "" })[0], /^Removeu o valor de/);
   const changes = f.summarizeClientChanges({ financeStatus: "Em andamento" }, { financeStatus: "Pago" });
   assert.equal(changes[0], "Alterou “Situação do pagamento” de “Em andamento” para “Pago”.");
