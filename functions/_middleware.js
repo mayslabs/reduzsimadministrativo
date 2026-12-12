@@ -39,6 +39,9 @@ export async function onRequest(context) {
       return secureResponse(await context.next());
     }
 
+    // The exact MCP route validates its own independent, scoped Bearer credential.
+    if (url.pathname === "/api/mcp") return await context.next();
+
     const user = await readSession(context.request, context.env);
     if (!user) {
       if (url.pathname.startsWith("/api/")) {
