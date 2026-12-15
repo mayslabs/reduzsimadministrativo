@@ -28,6 +28,9 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
 
   try {
+    if (url.pathname === "/demo" || url.pathname === "/demo/") {
+      return redirectResponse("https://reduzsim-gestao-demo.pages.dev/");
+    }
     if (url.pathname === "/auth/session") return await handleSessionExchange(context);
     if (url.pathname === "/auth/logout") return handleLogout(context.request);
 

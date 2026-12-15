@@ -9,6 +9,7 @@ import {
   dirname,
   resolve,
 } from "node:path";
+import { buildDemo } from "./build-demo.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "dist");
@@ -39,3 +40,4 @@ await Promise.all(
 await cp(resolve(root, "assets"), resolve(output, "assets"), { recursive: true });
 
 console.log(`Build preparado em ${output}`);
+await buildDemo();

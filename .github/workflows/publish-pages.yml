@@ -58,7 +58,15 @@ jobs:
             echo '::error::Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no ambiente production.'
             exit 1
           fi
+          ./node_modules/.bin/wrangler --cwd demo pages deploy dist --project-name reduzsim-gestao-demo --branch main
           ./node_modules/.bin/wrangler pages deploy dist --project-name reduzsim-gestao --branch main
+      - name: Verificar demonstracao isolada
+        run: |
+          base=https://reduzsim-gestao-demo.pages.dev
+          page=$(curl --fail --silent --show-error --max-time 20 "$base/")
+          grep -q resetDemoButton <<< "$page"
+          api=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$base/api/state")
+          test "$api" = 404
       - name: Verificar login e protecao da API
         run: |
           base=https://reduzsim-gestao.pages.dev

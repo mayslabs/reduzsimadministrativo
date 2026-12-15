@@ -1,0 +1,49 @@
+:root { --demo-banner-height: 48px; }
+body.demo-mode { padding-top: var(--demo-banner-height); }
+.demo-mode .app-shell { min-height: calc(100vh - var(--demo-banner-height)); }
+.demo-mode .sidebar { top: var(--demo-banner-height); height: calc(100vh - var(--demo-banner-height)); }
+.demo-banner {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  display: flex;
+  height: var(--demo-banner-height);
+  padding: 0 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #b7d9cf;
+  color: #074d40;
+  background: #e5f4f0;
+  font-size: 12px;
+}
+.demo-banner > div { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.demo-banner strong { font-weight: 700; }
+.demo-banner > div > span { color: #5c5c5c; }
+.demo-banner button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #9db8b1;
+  border-radius: 6px;
+  color: #074d40;
+  background: #ffffff;
+  font-size: 12px;
+}
+.demo-banner button svg { width: 14px; height: 14px; }
+.demo-mode [data-section="usersSection"],
+.demo-mode [data-section="accountSection"],
+.demo-mode #logoutButton { display: none !important; }
+@media (max-width: 1080px) {
+  .demo-mode .sidebar { height: auto; }
+}
+@media (max-width: 600px) {
+  :root { --demo-banner-height: 64px; }
+  .demo-banner { padding-inline: 12px; gap: 8px; }
+  .demo-banner > div { display: grid; gap: 2px; }
+  .demo-banner > div > span { font-size: 10.5px; }
+}

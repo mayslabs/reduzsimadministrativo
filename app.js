@@ -680,6 +680,14 @@ bootstrap();
 
 function bootstrap() {
   bindEvents();
+  if (window.ReduzSimDemo?.active) {
+    loadCloudState().then(showApp).catch((error) => {
+      console.error(error);
+      el.loginView.hidden = false;
+      el.loginStatus.textContent = "Não foi possível abrir a demonstração. Recarregue a página.";
+    });
+    return;
+  }
   if (initializeFirebaseServices()) {
     el.loginStatus.textContent = "Conectando ao acesso seguro...";
     firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
@@ -1852,7 +1860,7 @@ function recordActivity(type, title, detail = "", options = {}) {
 }
 
 function scheduleCloudSave() {
-  if (!window.ReduzSimCloud || !firebaseAuth?.currentUser || isApplyingCloudState) return;
+  if (!window.ReduzSimCloud || (!firebaseAuth?.currentUser && !window.ReduzSimDemo?.active) || isApplyingCloudState) return;
   window.clearTimeout(cloudSaveTimer);
   cloudSaveTimer = window.setTimeout(() => {
     cloudSaveTimer = null;
@@ -1864,7 +1872,7 @@ function scheduleCloudSave() {
 }
 
 async function saveCloudStateNow() {
-  if (!window.ReduzSimCloud || !firebaseAuth?.currentUser || cloudSaveInFlight) return;
+  if (!window.ReduzSimCloud || (!firebaseAuth?.currentUser && !window.ReduzSimDemo?.active) || cloudSaveInFlight) return;
 
   const generation = cloudChangeGeneration;
   const stateToSave = cloneData(state);
@@ -1905,7 +1913,7 @@ async function saveCloudStateNow() {
 }
 
 async function flushCloudState() {
-  if (!window.ReduzSimCloud || !firebaseAuth?.currentUser) {
+  if (!window.ReduzSimCloud || (!firebaseAuth?.currentUser && !window.ReduzSimDemo?.active)) {
     throw new Error("A sincronizacao segura nao esta disponivel nesta sessao.");
   }
   window.clearTimeout(cloudSaveTimer);
@@ -2559,6 +2567,10 @@ function repairAccess() {
 }
 
 async function handleLogout() {
+  if (window.ReduzSimDemo?.active) {
+    window.ReduzSimDemo.reset();
+    return;
+  }
   stopCloudStateListener();
   if (firebaseAuth?.currentUser) {
     await firebaseAuth.signOut().catch(() => {});
@@ -2681,8 +2693,8 @@ function configureNavigationForRole() {
   const billsNavItem = document.querySelector('[data-section="billsSection"]');
   if (statusNavItem) statusNavItem.style.display = isAdmin ? "" : "none";
   if (billsNavItem) billsNavItem.style.display = isAdmin ? "" : "none";
-  document.querySelector('[data-section="usersSection"]').style.display = isAdmin ? "" : "none";
-  document.querySelector('[data-section="accountSection"]').style.display = isAdmin ? "none" : "";
+  document.querySelector('[data-section="usersSection"]').style.display = isAdmin && !window.ReduzSimDemo?.active ? "" : "none";
+  document.querySelector('[data-section="accountSection"]').style.display = isAdmin || window.ReduzSimDemo?.active ? "none" : "";
   el.addUserButton.style.display = "none";
   el.addGuidanceButton.style.display = isAdmin ? "" : "none";
   el.editGoalsButton.style.display = isAdmin ? "" : "none";
@@ -7314,6 +7326,7 @@ function guidanceLibraryBaseItems(statusFilter = "") {
 }
 
 function loadCollapsedGuidanceIds() {
+  if (window.ReduzSimDemo?.active) return [];
   try {
     const storedIds = JSON.parse(localStorage.getItem(GUIDANCE_COLLAPSE_KEY) || "[]");
     return Array.isArray(storedIds) ? storedIds.filter(Boolean) : [];
@@ -7323,6 +7336,7 @@ function loadCollapsedGuidanceIds() {
 }
 
 function saveCollapsedGuidanceIds() {
+  if (window.ReduzSimDemo?.active) return;
   localStorage.setItem(GUIDANCE_COLLAPSE_KEY, JSON.stringify([...collapsedGuidanceIds]));
 }
 
@@ -15086,6 +15100,7 @@ function simpleFieldControl(field) {
 }
 
 function switchSection(sectionId) {
+  if (window.ReduzSimDemo?.active && ["usersSection", "accountSection"].includes(sectionId)) return;
   if (sectionId === "usersSection" && currentUser.role !== "admin") return;
   if (sectionId === "statusSection" && currentUser.role !== "admin") return;
   if (sectionId === "billsSection" && currentUser.role !== "admin") return;
