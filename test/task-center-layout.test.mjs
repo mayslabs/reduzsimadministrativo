@@ -258,6 +258,72 @@ test("task details use a right drawer with explicit draft saving", () => {
   assert.match(redesign, /width:\s*min\(480px, 100vw\)/);
 });
 
+test("linked task drawers prioritize opening the card and keep a compact completion control", () => {
+  const el = { taskDetailDrawer: { innerHTML: "" } };
+  const task = { title: "Revisar recibos", dueDate: "2026-12-18", status: "Pendente" };
+  const recordContext = { kind: "task", record: task, client: { clientName: "Cliente de exemplo" } };
+  const context = vm.createContext({
+    el, activeTaskDrawerKey: "task-1", activeTaskDrawerDraft: { dueDate: task.dueDate }, currentUser: { id: "user-1" },
+    taskItemFromKey: () => task, taskRecordContext: () => recordContext,
+    TASK_RECURRENCE: { normalize: () => null }, isCompletedTaskStatus: (status) => status === "Concluída",
+    normalizeTaskPriority: () => "Normal", taskDrawerRelativeDate: () => ({ text: "Hoje" }),
+    taskDrawerIsDirty: () => false, isValidTaskDueDate: () => true, taskItemContext: () => "Equipe interna",
+    activeTeamUsers: () => [], taskPriorityValues: () => [], taskOwnerAvatar: () => "", ownerName: () => "Exemplo",
+    escapeHtml: String, escapeAttr: String, bindTaskDetailDrawerActions() {}, refreshIcons() {},
+  });
+  vm.runInContext(app.slice(app.indexOf("function renderTaskDetailDrawer("), app.indexOf("function resizeTaskDrawerDescription(")), context);
+  context.renderTaskDetailDrawer();
+  assert.match(el.taskDetailDrawer.innerHTML, /class="task-drawer-primary-action"[^>]*data-task-drawer-open-client>[\s\S]*?Abrir card\s*<\/button>/);
+  assert.equal(el.taskDetailDrawer.innerHTML.match(/data-task-drawer-open-client/g).length, 1);
+  assert.match(el.taskDetailDrawer.innerHTML, /task-drawer-complete-compact[^>]*data-task-drawer-complete[^>]*aria-label="Marcar como concluída">\s*<i[^>]+><\/i>\s*<\/button>/);
+
+  task.status = "Concluída";
+  context.renderTaskDetailDrawer();
+  assert.match(el.taskDetailDrawer.innerHTML, /data-task-drawer-open-client/);
+  assert.match(el.taskDetailDrawer.innerHTML, /task-drawer-complete-compact[^>]*data-task-drawer-complete[^>]*aria-label="Reabrir tarefa"/);
+
+  recordContext.client = null;
+  task.status = "Pendente";
+  context.renderTaskDetailDrawer();
+  assert.doesNotMatch(el.taskDetailDrawer.innerHTML, /data-task-drawer-open-client|task-drawer-complete-compact/);
+  assert.match(el.taskDetailDrawer.innerHTML, /class="task-drawer-primary-action"[^>]*data-task-drawer-complete/);
+});
+
+test("opening a linked card never completes the task and protects the draft before closing", () => {
+  const actions = {}, calls = [];
+  const item = { clientId: "client-1", clientSource: "regularization" };
+  const note = { value: "", addEventListener() {} };
+  let dirty = false, confirmed = false;
+  const context = vm.createContext({
+    el: { taskDetailDrawer: {
+      querySelector(selector) {
+        if (selector === "[data-task-drawer-note]") return note;
+        if (!/open-client|complete/.test(selector)) return null;
+        return { addEventListener: (_, action) => { actions[selector] = action; } };
+      },
+      querySelectorAll: () => [],
+    } },
+    activeTaskDrawerKey: "task-1", taskItemFromKey: () => item, taskRecordContext: () => ({ record: {} }),
+    taskDrawerIsDirty: () => dirty, confirm: () => { calls.push("confirm"); return confirmed; },
+    toggleTaskCenterItemCompletion: (key) => calls.push(["complete", key]),
+    closeTaskDetailDrawer: () => calls.push("close"), openLinkedClientRecord: (...args) => calls.push(args),
+    resizeTaskDrawerDescription() {},
+  });
+  vm.runInContext(app.slice(app.indexOf("function bindTaskDetailDrawerActions("), app.indexOf("function appendTaskHistory(")), context);
+  context.bindTaskDetailDrawerActions();
+  const open = actions["[data-task-drawer-open-client]"];
+  open();
+  assert.deepEqual(calls.splice(0), ["close", ["client-1", "regularization"]]);
+  dirty = true;
+  open();
+  assert.deepEqual(calls.splice(0), ["confirm"]);
+  dirty = false; note.value = "Rascunho"; confirmed = true;
+  open();
+  assert.deepEqual(calls.splice(0), ["confirm", "close", ["client-1", "regularization"]]);
+  actions["[data-task-drawer-complete]"]();
+  assert.deepEqual(calls, [["complete", "task-1"]]);
+});
+
 test("task annotations and recurrence completion stay on the shared task record", () => {
   assert.match(app, /annotations:\s*normalizeTaskAnnotations/);
   assert.match(app, /history:\s*normalizeTaskHistory/);

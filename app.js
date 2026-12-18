@@ -9314,6 +9314,7 @@ function renderTaskDetailDrawer() {
     completed ? `<span class="task-drawer-chip completed"><i data-lucide="check"></i>Concluída</span>` : "",
   ].filter(Boolean).join("");
   const clientLabel = context.client?.clientName || taskItemContext(item);
+  const completionLabel = completed ? "Reabrir tarefa" : "Marcar como concluída";
 
   el.taskDetailDrawer.innerHTML = `
     <header class="task-drawer-header">
@@ -9324,9 +9325,14 @@ function renderTaskDetailDrawer() {
       <button class="icon-button" type="button" data-close-task-drawer aria-label="Fechar painel"><i data-lucide="x"></i></button>
     </header>
     <div class="task-drawer-scroll">
-      <button class="task-drawer-complete ${completed ? "completed" : ""}" type="button" data-task-drawer-complete>
-        <i data-lucide="check"></i>${completed ? "Concluída · reabrir tarefa" : "Marcar como concluída"}
-      </button>
+      <div class="task-drawer-actions${context.client ? " has-client" : ""}">
+        ${context.client ? `<button class="task-drawer-primary-action" type="button" data-task-drawer-open-client>
+          <i data-lucide="external-link" aria-hidden="true"></i>Abrir card
+        </button>` : ""}
+        <button class="${context.client ? "icon-button task-drawer-complete-compact" : `task-drawer-primary-action${completed ? " completed" : ""}`}" type="button" data-task-drawer-complete title="${completionLabel}" aria-label="${completionLabel}">
+          <i data-lucide="${completed ? "rotate-ccw" : "check"}" aria-hidden="true"></i>${context.client ? "" : completionLabel}
+        </button>
+      </div>
 
       <section class="task-drawer-section">
         <h3>Descrição</h3>
@@ -9338,7 +9344,6 @@ function renderTaskDetailDrawer() {
           <span>Cliente</span>
           <div class="task-drawer-setting-value task-drawer-client-value">
             <strong>${escapeHtml(clientLabel)}</strong>
-            ${context.client ? `<button type="button" data-task-drawer-open-client>Abrir card</button>` : ""}
           </div>
         </div>
         <div class="task-drawer-setting-row">
@@ -9442,6 +9447,9 @@ function bindTaskDetailDrawerActions() {
   el.taskDetailDrawer.querySelector("[data-task-drawer-open-client]")?.addEventListener("click", () => {
     const item = taskItemFromKey(activeTaskDrawerKey);
     if (!item?.clientId) return;
+    const record = taskRecordContext(item)?.record;
+    const note = el.taskDetailDrawer.querySelector("[data-task-drawer-note]");
+    if ((taskDrawerIsDirty(record) || note?.value.trim()) && !confirm("Há alterações não salvas nesta tarefa. Abrir o card sem salvar?")) return;
     closeTaskDetailDrawer();
     openLinkedClientRecord(item.clientId, item.clientSource || "inss");
   });
